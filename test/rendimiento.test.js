@@ -40,3 +40,24 @@ describe('referenciasPlanilla', () => {
     expect(referenciasPlanilla(rows)).toEqual([{ nombre: 'Portafolio', tasa: 0.111 }, { nombre: 'SP&500', tasa: 0.1213 }]);
   });
 });
+
+import { depositosCartera } from '../src/core/rendimiento.js';
+describe('depositosCartera', () => {
+  const mov = (fecha, monto, extra = {}) => ({ id: `m-${fecha}`, fecha, categoria: 'Ahorro/Inversión', moneda: 'USD', monto_orig: monto, ...extra });
+  it('suma las transferencias del banco que no están en la planilla y no duplica las que sí', () => {
+    const planilla = [{ fecha: '2026-10-05', usd: 3000 }];
+    const movs = [
+      mov('2026-10-06', 3000),            // la misma de la planilla, un día después: no se duplica
+      mov('2026-12-08', 4500),            // nueva, solo en el banco
+      mov('2026-12-01', 900, { moneda: 'UYU' }), // pesos: no es aporte a la cartera en USD
+      { id: 'x', fecha: '2026-12-02', categoria: 'Supermercado', moneda: 'USD', monto_orig: 50 },
+    ];
+    expect(depositosCartera(planilla, movs)).toEqual([
+      { fecha: '2026-10-05', usd: 3000, fuente: 'planilla' },
+      { fecha: '2026-12-08', usd: 4500, fuente: 'banco' },
+    ]);
+  });
+  it('ignora montos negativos o vacíos (retiros se cargan aparte)', () => {
+    expect(depositosCartera([], [mov('2026-12-08', ''), mov('2026-12-09', -100)])).toEqual([]);
+  });
+});

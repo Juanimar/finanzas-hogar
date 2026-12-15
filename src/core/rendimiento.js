@@ -53,3 +53,21 @@ export function referenciasPlanilla(rows) {
   }
   return out;
 }
+
+const DIA = 86400000;
+/**
+ * Aportes a la cartera: los depósitos anotados en la pestaña Inversiones más las transferencias en USD
+ * categorizadas Ahorro/Inversión que no figuran ahí (mismo monto, ±3 días = el mismo depósito).
+ * Así lo aportado no queda viejo cuando la planilla no se actualiza a mano.
+ */
+export function depositosCartera(planilla, movs) {
+  const out = planilla.map(d => ({ fecha: d.fecha, usd: d.usd, fuente: 'planilla' }));
+  for (const m of movs) {
+    const usd = Number(m.monto_orig);
+    if (m.categoria !== 'Ahorro/Inversión' || m.moneda !== 'USD' || !(usd > 0) || m.monto_orig === '') continue;
+    const t = Date.parse(m.fecha);
+    if (out.some(d => d.usd === usd && Math.abs(Date.parse(d.fecha) - t) <= 3 * DIA)) continue;
+    out.push({ fecha: String(m.fecha), usd, fuente: 'banco' });
+  }
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
