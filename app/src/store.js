@@ -116,7 +116,8 @@ export function createStore(client) {
         const ingresos = new Set(state.categorias.filter(c => c.grupo === 'Ingresos').map(c => c.nombre));
         const movs = nuevos.map(m => {
           const rate = pickRate(state.cotizaciones, m.fecha)?.usd_uyu || '';
-          const c = classify(m, state);
+          // Lo que las reglas del banco ya resolvieron (sueldo, cambios, reintegros) no se toca.
+          const c = m.clasificado_por === 'pendiente' ? classify(m, state) : m;
           // Un crédito nunca puede terminar como gasto: si la regla no dice un ingreso, queda "Otros ingresos" a revisar.
           const cls = m.tipo === 'ingreso' && !ingresos.has(c.categoria) ? { categoria: m.categoria, clasificado_por: 'pendiente', revisado: false } : c;
           // Sin regla, la referencia del banco ("ALQUILER COCHERA") dice más que "Transferencia a 0001111".

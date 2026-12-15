@@ -77,3 +77,45 @@ describe('conciliarBanco', () => {
     expect(r.nuevos.map(m => m.fecha)).not.toContain('2026-11-06');
   });
 });
+
+describe('clasificación de líneas del banco', () => {
+  const filas2 = [
+    ['', 'Nombre', '', '', 'Tipo de cuenta', 'Moneda', 'Nro de cuenta'],
+    ['', 'PEREZ JUAN', '', '', 'Caja de Ahorro', 'Pesos', '1234567'],
+    ['', 'Fecha', 'Concepto', '', 'Débito', 'Crédito', 'Saldo', 'Referencia', 'Destino'],
+    ['', '02/11/2026', 'DEB. CAMBIOSST....111111', '', 140000, '', 0, '', ''],
+    ['', '03/11/2026', 'DEB. VARIOS VISA-ILINK', '', 43000, '', 0, '', ''],
+    ['', '04/11/2026', 'TRASPASO DE 5550001ILINK', '', '', 500, 0, 'asado', 'Otro'],
+    ['', '05/11/2026', 'TRASPASO DE 9990001MTPAY', '', '', 25000, 0, 'VIATICOS NOV', ''],
+    ['', '06/11/2026', 'TRASPASO DE 9990001MTPAY', '', '', 9000, 0, 'REINTEGRO GASTOS', ''],
+    ['', '07/11/2026', 'REDIVA 19210FROG', '', '', 20, 0, '', ''],
+    ['', '28/11/2026', 'CRE. CAMBIOSOP....222222', '', '', 170000, 0, '', ''],
+    ['', '29/11/2026', 'CRE. CAMBIOSOP....333333', '', '', 16000, 0, '', ''],
+    ['', '29/11/2026', 'COMPRA SUCIVE LINK', '', 22000, '', 0, '', ''],
+    ['', '10/11/2026', 'CRE. CAMBIOSTOLC29303928', '', '', 840, 0, '', ''],
+    ['', '11/11/2026', 'DEB. CAMBIOSCOM.35705173', '', 45, '', 0, '', ''],
+  ];
+  const cuentas = [{ numero: '9990001', tipo: 'tercero', nombre: 'Club', categoria: 'Otros ingresos', quien: 'Juani' }];
+  const r = conciliarBanco(parseEstadoBanco(filas2), [], { hoy: '2026-12-15', cuentas });
+  const por = Object.fromEntries(r.nuevos.map(m => [`${m.fecha} ${m.monto_orig}`, [m.categoria, m.revisado, m.tipo]]));
+  it('compra de dólares y pago de tarjeta: movimiento interno', () => {
+    expect(por['2026-11-02 140000']).toEqual(['Movimiento interno', true, 'debito_banco']);
+    expect(por['2026-11-03 43000']).toEqual(['Movimiento interno', true, 'pago_tarjeta']);
+  });
+  it('orden de pago grande = sueldo; chica = otros ingresos a revisar', () => {
+    expect(por['2026-11-28 170000']).toEqual(['Sueldo', true, 'ingreso']);
+    expect(por['2026-11-29 16000']).toEqual(['Otros ingresos', false, 'ingreso']);
+  });
+  it('traspasos recibidos: reintegro, salvo cuenta conocida de ingresos; "REINTEGRO" manda', () => {
+    expect(por['2026-11-04 500']).toEqual(['Reintegro', true, 'ingreso']);
+    expect(por['2026-11-05 25000']).toEqual(['Otros ingresos', true, 'ingreso']);
+    expect(por['2026-11-06 9000']).toEqual(['Reintegro', true, 'ingreso']);
+    expect(por['2026-11-07 20']).toEqual(['Reintegro', true, 'ingreso']);
+    expect(por['2026-11-10 840']).toEqual(['Reintegro', true, 'ingreso']);
+    expect(por['2026-11-11 45']).toEqual(['Bancos/Comisiones', true, 'debito_banco']);
+  });
+  it('el resto queda pendiente para la clasificación normal', () => {
+    expect(por['2026-11-29 22000']).toEqual(['Otros', false, 'debito_banco']);
+    expect(r.nuevos.find(m => m.monto_orig === 500).cuenta_destino).toBe('5550001');
+  });
+});

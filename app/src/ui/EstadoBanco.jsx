@@ -18,7 +18,8 @@ export function SubirEstadoBanco({ state, store }) {
       const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
       const estado = parseEstadoBanco(filas);
       const hoy = new Date().toISOString().slice(0, 10);
-      setSt({ estado: 'listo', info: estado, ...conciliarBanco(estado, state.movs, { hoy }) });
+      const ingresos = new Set(state.categorias.filter(c => c.grupo === 'Ingresos').map(c => c.nombre));
+      setSt({ estado: 'listo', info: estado, ...conciliarBanco(estado, state.movs, { hoy, cuentas: state.cuentas, ingresos }) });
     } catch (err) {
       setSt({ estado: 'error', error: err.message || 'No pude leer el archivo' });
     }
@@ -55,7 +56,7 @@ export function SubirEstadoBanco({ state, store }) {
               <p class="small"><b>Faltaban {st.nuevos.length}:</b></p>
               {st.nuevos.map(m => (
                 <div key={m.id} class="refrow small">
-                  <span class="tn">{dayLabel(m.fecha)} · {m.descripcion}</span>
+                  <span class="tn">{dayLabel(m.fecha)} · {m.descripcion} <span class="muted">· {m.categoria}{m.revisado ? '' : ' (a revisar)'}</span></span>
                   <span class={m.tipo === 'ingreso' ? 'pos' : ''}>{m.tipo === 'ingreso' ? '+' : ''}{fmt(m.monto_orig, m.moneda)}</span>
                 </div>
               ))}

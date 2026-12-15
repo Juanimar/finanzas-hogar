@@ -45,12 +45,38 @@ export function parseEstadoBanco(filas) {
     out.lineas.push({
       fecha: f, concepto, referencia: limpio(at(r, 'Referencia')),
       monto: credito || debito, credito: Boolean(credito),
-      cuentaDestino: (concepto.match(/TRASPASO A\s*(\d+)/i) || [])[1] || '',
+      // Cuenta de la otra punta: destino si sale ("TRASPASO A"), origen si entra ("TRASPASO DE").
+      cuentaDestino: (concepto.match(/TRASPASO (?:A|DE)\s*(\d+)/i) || [])[1] || '',
     });
   }
   out.desde = out.lineas[0]?.fecha || null;
   out.hasta = out.lineas.at(-1)?.fecha || null;
   return out;
+}
+
+/**
+ * Reglas propias del estado de cuenta (lo que el texto del banco deja claro). Devuelve
+ * { categoria, revisado, tipo? } o null si la línea va a la clasificación normal (reglas y cuentas).
+ * - Compra de dólares (DEB. CAMBIOSST) y pago de tarjeta (DEB. VARIOS …VISA): movimiento interno.
+ * - Órdenes de pago recibidas (CRE. CAMBIOSOP): sueldo si es ≥ la mitad de la mayor del período; si no, a revisar.
+ * - Créditos con "REINTEGRO" en la referencia, devolución de IVA (REDIVA) y traspasos de terceros: reintegro
+ *   (no es ingreso: el gasto ya se cargó dividido). Una cuenta de origen conocida con categoría de ingreso manda.
+ */
+function reglaBanco(l, { maxOP, cuentas, ingresos }) {
+  const c = l.concepto.toUpperCase();
+  if (!l.credito) {
+    if (/^DEB\. CAMBIOSST/.test(c)) return { categoria: 'Movimiento interno', revisado: true };
+    if (/^DEB\. VARIOS .*VISA/.test(c)) return { categoria: 'Movimiento interno', revisado: true, tipo: 'pago_tarjeta' };
+    if (/^DEB\. CAMBIOSCOM/.test(c)) return { categoria: 'Bancos/Comisiones', revisado: true };
+    return null;
+  }
+  if (/REINTEGRO/i.test(l.referencia)) return { categoria: 'Reintegro', revisado: true };
+  if (/^CRE\. CAMBIOSOP/.test(c)) return l.monto >= maxOP / 2 ? { categoria: 'Sueldo', revisado: true } : { categoria: 'Otros ingresos', revisado: false };
+  const cuenta = l.cuentaDestino && cuentas.find(x => String(x.numero) === l.cuentaDestino);
+  if (cuenta && ingresos.has(cuenta.categoria)) return { categoria: cuenta.categoria, revisado: true, quien: cuenta.quien };
+  // Traspasos de terceros (Itaú o, vía cambios TOLC/TOKE/RECH, de otros bancos) y devolución de IVA.
+  if (/^REDIVA/.test(c) || /^TRASPASO DE/.test(c) || /^CRE\. CAMBIOS(TOLC|TOKE|RECH)/.test(c)) return { categoria: 'Reintegro', revisado: true };
+  return null;
 }
 
 const esIngreso = m => m.tipo === 'ingreso' || INGRESOS.has(m.categoria);
@@ -61,7 +87,8 @@ const esIngreso = m => m.tipo === 'ingreso' || INGRESOS.has(m.categoria);
  * otra cuenta. El texto no se compara: el banco y el mail nombran distinto lo mismo. Cada movimiento se usa una vez.
  * Lo de los últimos 2 días se deja para la próxima (el mail puede no haberse procesado todavía).
  */
-export function conciliarBanco(estado, movs, { hoy, now = '' } = {}) {
+export function conciliarBanco(estado, movs, { hoy, now = '', cuentas = [], ingresos = INGRESOS } = {}) {
+  const maxOP = Math.max(0, ...estado.lineas.filter(l => l.credito && /^CRE\. CAMBIOSOP/i.test(l.concepto)).map(l => l.monto));
   const ult4 = estado.cuenta.slice(-4);
   const medio = `Cuenta ${ult4}`;
   const usados = new Set();
@@ -81,16 +108,17 @@ export function conciliarBanco(estado, movs, { hoy, now = '' } = {}) {
       && Math.abs(Date.parse(m.fecha) - t) <= 3 * DIA && esIngreso(m) === l.credito);
     if (par || ids.has(id)) { if (par) usados.add(par.id); yaEstaban++; continue; }
     if (t > corte) { recientes++; continue; }
-    const traspaso = Boolean(l.cuentaDestino);
+    const traspaso = Boolean(l.cuentaDestino) && !l.credito;
+    const regla = reglaBanco(l, { maxOP, cuentas, ingresos });
     nuevos.push({
       id, fecha: l.fecha,
-      tipo: l.credito ? 'ingreso' : traspaso ? 'transferencia' : 'debito_banco',
+      tipo: regla?.tipo || (l.credito ? 'ingreso' : traspaso ? 'transferencia' : 'debito_banco'),
       medio, comercio_raw: l.concepto, comercio: traspaso ? '' : normalizeComercio(l.concepto),
       cuenta_destino: l.cuentaDestino, banco_destino: '',
       descripcion: l.referencia || (traspaso ? `Transferencia a ${l.cuentaDestino}` : l.concepto),
       monto_orig: l.monto, moneda: estado.moneda,
-      categoria: l.credito ? 'Otros ingresos' : 'Otros', quien: 'Compartido',
-      clasificado_por: 'pendiente', revisado: false, bloqueado: false, origen: 'estado_banco',
+      categoria: regla?.categoria || (l.credito ? 'Otros ingresos' : 'Otros'), quien: regla?.quien || 'Compartido',
+      clasificado_por: regla?.revisado ? 'regla_contiene' : 'pendiente', revisado: Boolean(regla?.revisado), bloqueado: false, origen: 'estado_banco',
       nota: `Estado de cuenta ${estado.cuenta}`, creado: now, modificado: now,
     });
   }
