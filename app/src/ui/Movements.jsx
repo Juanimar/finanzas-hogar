@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { fmt, dayLabel, amountOf, ownOrig, parteLabel } from './format.js';
 import { parteDe } from '../../../src/core/money.js';
+import { SubirEstadoBanco } from './EstadoBanco.jsx';
 
 export function MovList({ movs, currency, onOpen }) {
   const sorted = [...movs].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
@@ -25,7 +26,7 @@ export function MovList({ movs, currency, onOpen }) {
   );
 }
 
-export function Movements({ state, month, currency, onOpen }) {
+export function Movements({ state, store, month, currency, onOpen }) {
   const [q, setQ] = useState('');
   const term = q.trim().toLowerCase();
   const movs = state.movs.filter(m => (term
@@ -35,6 +36,7 @@ export function Movements({ state, month, currency, onOpen }) {
     <div class="screen">
       <input class="input search" placeholder="Buscar en todos los meses…" value={q} onInput={e => setQ(e.currentTarget.value)} />
       <MovList movs={movs} currency={currency} onOpen={onOpen} />
+      <SubirEstadoBanco state={state} store={store} />
     </div>
   );
 }

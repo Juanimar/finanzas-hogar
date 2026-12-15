@@ -110,6 +110,24 @@ export function createStore(client) {
       return c.clasificado_por === 'pendiente' ? null : c;
     },
 
+    /** Movimientos que faltaban según el estado de cuenta del banco: se clasifican como cualquier otro y se agregan. */
+    importarEstadoBanco(nuevos) {
+      return guard(async () => {
+        const ingresos = new Set(state.categorias.filter(c => c.grupo === 'Ingresos').map(c => c.nombre));
+        const movs = nuevos.map(m => {
+          const rate = pickRate(state.cotizaciones, m.fecha)?.usd_uyu || '';
+          const c = classify(m, state);
+          // Un crédito nunca puede terminar como gasto: si la regla no dice un ingreso, queda "Otros ingresos" a revisar.
+          const cls = m.tipo === 'ingreso' && !ingresos.has(c.categoria) ? { categoria: m.categoria, clasificado_por: 'pendiente', revisado: false } : c;
+          // Sin regla, la referencia del banco ("ALQUILER COCHERA") dice más que "Transferencia a 0001111".
+          const descripcion = cls.clasificado_por === 'pendiente' && m.descripcion ? m.descripcion : cls.descripcion || m.descripcion;
+          return { ...m, ...cls, descripcion, cotizacion: rate, ...computeAmounts(Number(m.monto_orig), m.moneda, rate) };
+        });
+        const added = await client.appendRows('movimientos', movs);
+        set({ movs: [...state.movs, ...added] });
+      });
+    },
+
     addManual({ fecha, monto, moneda, descripcion, categoria, quien }) {
       return guard(async () => {
         const now = nowMontevideoIso();
