@@ -3,6 +3,7 @@ import { applyToSimilar, classify } from '../../src/core/classify.js';
 import { normalizeComercio } from '../../src/core/normalize.js';
 import { pickRate, computeAmounts } from '../../src/core/money.js';
 import { nowMontevideoIso } from '../../src/core/dates.js';
+import { balanceParaActualizar } from '../../src/core/inversiones.js';
 
 export function createStore(client) {
   let state = { loading: true, error: null, movs: [], reglas: [], cuentas: [], categorias: [], cotizaciones: [], logs: [], posiciones: [], inversiones: [] };
@@ -59,6 +60,12 @@ export function createStore(client) {
         };
         const posiciones = await upsert('posiciones', state.posiciones, fila, x => String(x.fecha) === p.fecha);
         set({ posiciones });
+        // La fila de balance de la pestaña Inversiones pasa a ser este reporte, así la MWRR de la planilla y la de la app coinciden.
+        const b = client.writeCells && balanceParaActualizar(state.inversiones || [], p);
+        if (b) {
+          await client.writeCells([[`'Inversiones'!C${b.fila}`, b.fecha], [`'Inversiones'!F${b.fila}`, b.total]]);
+          set({ inversiones: await client.readRange("'Inversiones'!A1:L300") });
+        }
       });
     },
 

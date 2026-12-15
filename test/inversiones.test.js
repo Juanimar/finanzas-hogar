@@ -80,3 +80,23 @@ describe('depositosParaPlanilla', () => {
     expect(depositosParaPlanilla([['nada']], [mov('a', '2026-12-08', 4500)]).faltantes).toEqual([]);
   });
 });
+
+import { balanceParaActualizar } from '../src/core/inversiones.js';
+describe('balanceParaActualizar', () => {
+  const rows = [
+    ['Año', 'Mes', 'Depósitos', 'USD', 'Acumulado'],
+    ['2026', '10', '5/10/2026', '3000', '$156.100', '-3000'],
+    ['2026', '12', '14/12/2026', '3500', '$170.300', '-3500'],
+    ['2026', '10', '27/10/2026', '', '', '188.209,00'],
+    ['1899', '12'],
+  ];
+  it('ubica la fila de balance (fecha sin depósito, con valor) y la actualiza con un reporte más nuevo', () => {
+    expect(balanceParaActualizar(rows, { fecha: '2026-12-14', total: 188213.12 }))
+      .toEqual({ fila: 4, fecha: '14/12/2026', total: 188213.12 });
+  });
+  it('no la toca con un reporte igual o más viejo, ni si no hay tabla', () => {
+    expect(balanceParaActualizar(rows, { fecha: '2026-10-27', total: 1 })).toBeNull();
+    expect(balanceParaActualizar(rows, { fecha: '2026-09-01', total: 1 })).toBeNull();
+    expect(balanceParaActualizar([['nada']], { fecha: '2026-12-14', total: 1 })).toBeNull();
+  });
+});

@@ -49,7 +49,7 @@ ID: `1jyPGemEDElKxN4lxUPTmoHLAXvkbf249idA_bsWw9HI` ("Finanzas Juani-Mili"). Las 
 | Log | Eventos del script. Se revisa para saber si "corrió bien" |
 | Posiciones | Foto de la cartera de Maiorano por fecha: `total_usd`, `efectivo_usd`, `detalle` (JSON con composición, tenencias, cupones y tipo de cambio), `origen` |
 | Gastos Mensuales | Pestaña vieja del usuario. **Solo lectura** |
-| Inversiones | Pestaña del usuario (depósitos, "Balance Maiorano", tasas MWRR). La app la lee (`A1:L300`, valores formateados). **Única escritura permitida:** el mantenimiento diario (`escribirDepositosInversiones`) inserta las transferencias USD Ahorro/Inversión que falten en la tabla de depósitos, después del último depósito, copiando fórmulas y formato de esa fila (pedido de Juani, 15/12/2026). No tocar otras celdas |
+| Inversiones | Pestaña del usuario (depósitos, "Balance Maiorano", tasas MWRR). La app la lee (`A1:L300`, valores formateados). **Única escritura permitida:** el mantenimiento diario (`escribirDepositosInversiones`) inserta las transferencias USD Ahorro/Inversión que falten en la tabla de depósitos, después del último depósito, copiando fórmulas y formato de esa fila (pedido de Juani, 15/12/2026). Además, al subir un reporte de Maiorano la app actualiza la **fila de balance** de esa tabla (fecha en C y valor en F, `balanceParaActualizar`) si el reporte es más nuevo, para que la MWRR de la planilla y la de la app coincidan. No tocar otras celdas |
 
 ## Comandos
 

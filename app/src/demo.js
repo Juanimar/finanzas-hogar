@@ -42,6 +42,7 @@ export function demoClient() {
   return {
     readTab: async k => (db[k] || []).map(x => ({ ...x })),
     readRange: async () => inversiones,
+    writeCells: async () => {},
     updateRows: async () => {},
     appendRows: async (k, objs) => objs.map((o, i) => ({ ...o, _row: 1000 + i })),
   };

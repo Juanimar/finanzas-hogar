@@ -31,6 +31,13 @@ export function sheetsClient(getToken) {
       const d = await call(`/values/${encodeURIComponent(a1)}?valueRenderOption=FORMATTED_VALUE`);
       return d.values || [];
     },
+    /** Escribe celdas sueltas interpretándolas como si las tipeara alguien (fechas d/m/aaaa → fecha). */
+    async writeCells(cells) {
+      await call('/values:batchUpdate', {
+        method: 'POST',
+        body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: cells.map(([range, value]) => ({ range, values: [[value]] })) }),
+      });
+    },
     async updateRows(key, objs) {
       if (!objs.length) return;
       const tab = TABS[key];

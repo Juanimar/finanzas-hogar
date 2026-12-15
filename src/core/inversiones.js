@@ -83,3 +83,22 @@ export function depositosParaPlanilla(rows, movs) {
   faltantes.sort((a, b) => a.fecha.localeCompare(b.fecha));
   return { fila: ultimo + 2, plantilla: ultimo + 1, faltantes };
 }
+
+/**
+ * Fila de balance de la tabla de depósitos (fecha en "Depósitos", USD vacío, valor en la columna F): es el
+ * valor final que usa la TIR (MWRR) de la planilla. Si el reporte de Maiorano es más nuevo, devuelve qué
+ * escribir ({fila 1-based, fecha d/m/aaaa, total}) para que la planilla y la app midan lo mismo; si no, null.
+ */
+export function balanceParaActualizar(rows, reporte) {
+  const start = rows.findIndex(r => String(r[2]).trim() === 'Depósitos' && String(r[3]).trim() === 'USD');
+  if (start < 0) return null;
+  for (let i = start + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const fecha = parseDate(r[2]);
+    if (!fecha || String(r[3] ?? '').trim() !== '' || !(usd(r[5]) > 0)) continue;
+    if (reporte.fecha <= fecha) return null;
+    const [y, m, d] = reporte.fecha.split('-');
+    return { fila: i + 1, fecha: `${Number(d)}/${Number(m)}/${y}`, total: reporte.total };
+  }
+  return null;
+}
