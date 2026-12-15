@@ -113,7 +113,8 @@ export function createStore(client) {
     /** Movimientos que faltaban según el estado de cuenta del banco: se clasifican como cualquier otro y se agregan. */
     importarEstadoBanco(nuevos) {
       return guard(async () => {
-        const ingresos = new Set(state.categorias.filter(c => c.grupo === 'Ingresos').map(c => c.nombre));
+        // Un crédito puede quedar como ingreso o como "No es gasto" (Reintegro, Movimiento interno), nunca como gasto.
+        const ingresos = new Set(state.categorias.filter(c => c.grupo === 'Ingresos' || c.grupo === 'No es gasto').map(c => c.nombre));
         const movs = nuevos.map(m => {
           const rate = pickRate(state.cotizaciones, m.fecha)?.usd_uyu || '';
           // Lo que las reglas del banco ya resolvieron (sueldo, cambios, reintegros) no se toca.

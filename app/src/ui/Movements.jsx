@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { fmt, dayLabel, amountOf, ownOrig, parteLabel } from './format.js';
+import { esEntrada, fmt, dayLabel, amountOf, ownOrig, parteLabel } from './format.js';
 import { parteDe } from '../../../src/core/money.js';
 import { SubirEstadoBanco } from './EstadoBanco.jsx';
 
@@ -13,8 +13,8 @@ export function MovList({ movs, currency, onOpen }) {
             <div>{m.descripcion || m.comercio_raw}{m.revisado === false && <b class="tag">revisar</b>}</div>
             <div class="small muted">{dayLabel(m.fecha)} · {m.categoria}{m.quien && m.quien !== 'Compartido' ? ` · ${m.quien}` : ''}</div>
           </span>
-          <span class={m.tipo === 'pago_tarjeta' ? 'muted' : ''}>
-            {fmt(amountOf(m, currency) || ownOrig(m), amountOf(m, currency) ? currency : m.moneda)}
+          <span class={m.tipo === 'pago_tarjeta' ? 'muted' : esEntrada(m) ? 'pos' : ''}>
+            {esEntrada(m) ? '+' : ''}{fmt(amountOf(m, currency) || ownOrig(m), amountOf(m, currency) ? currency : m.moneda)}
             {parteDe(m) < 1
               ? <div class="small muted">pagaste {fmt(m.monto_orig, m.moneda)} · {parteLabel(m)}</div>
               : m.moneda !== currency && <div class="small muted">{fmt(m.monto_orig, m.moneda)}</div>}

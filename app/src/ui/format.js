@@ -11,3 +11,7 @@ export const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 export const dayLabel = f => new Date(`${f}T12:00:00`).toLocaleDateString('es-UY', { day: 'numeric', month: 'short' });
 export const shiftMonth = (ym, d) => { const [y, m] = ym.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + d, 1)); return t.toISOString().slice(0, 7); };
 export const QUIENES = ['Compartido', 'Juani', 'Mili'];
+
+/** Plata que entra (ingresos y reintegros): se muestra con "+" y nunca se ofrece como gasto. */
+export const CATEGORIAS_ENTRADA = ['Reintegro', 'Sueldo', 'Otros ingresos'];
+export const esEntrada = m => m.tipo === 'ingreso' || CATEGORIAS_ENTRADA.includes(m.categoria);
