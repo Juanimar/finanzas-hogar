@@ -684,6 +684,33 @@ var FH = (() => {
     }
     return out;
   }
+  function depositosParaPlanilla(rows, movs) {
+    const start = rows.findIndex((r3) => String(r3[2]).trim() === "Depósitos" && String(r3[3]).trim() === "USD");
+    if (start < 0) return { fila: null, plantilla: null, faltantes: [] };
+    let ultimo = -1;
+    const planilla = [];
+    rows.forEach((r3, i2) => {
+      if (i2 <= start) return;
+      const fecha = parseDate(r3[2]);
+      const monto = usd(r3[3]);
+      if (fecha && monto > 0) {
+        planilla.push({ fecha, usd: monto });
+        ultimo = i2;
+      }
+    });
+    if (ultimo < 0) return { fila: null, plantilla: null, faltantes: [] };
+    const faltantes = [];
+    for (const m of movs) {
+      const monto = Number(m.monto_orig);
+      if (m.categoria !== "Ahorro/Inversión" || m.moneda !== "USD" || m.monto_orig === "" || !(monto > 0)) continue;
+      if (String(m.id).startsWith("inv-")) continue;
+      const t = Date.parse(m.fecha);
+      const ya = [...planilla, ...faltantes].some((d) => d.usd === monto && Math.abs(Date.parse(d.fecha) - t) <= 3 * DAY2);
+      if (!ya) faltantes.push({ fecha: String(m.fecha), usd: monto });
+    }
+    faltantes.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return { fila: ultimo + 2, plantilla: ultimo + 1, faltantes };
+  }
 
   // node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
@@ -1450,7 +1477,37 @@ var FH = (() => {
     if (nuevos.length) log("info", "inversiones", `depositos_nuevos=${nuevos.length}`);
     return nuevos.length;
   }
+  function escribirDepositosInversiones() {
+    const sh = SpreadsheetApp.getActive().getSheetByName("Inversiones");
+    if (!sh) return 0;
+    const { fila, plantilla, faltantes } = depositosParaPlanilla(sh.getDataRange().getDisplayValues(), readAll(TABS.movimientos));
+    if (!faltantes.length) return 0;
+    const COLS = 6;
+    const base = sh.getRange(plantilla, 1, 1, COLS);
+    const formulas = base.getFormulas()[0];
+    let acumulado = Number(base.getValues()[0][4]) || 0;
+    sh.insertRowsBefore(fila, faltantes.length);
+    faltantes.forEach((d, k) => {
+      const r3 = fila + k;
+      base.copyTo(sh.getRange(r3, 1, 1, COLS));
+      const [y, m, dd] = d.fecha.split("-").map(Number);
+      sh.getRange(r3, 3).setValue(new Date(y, m - 1, dd, 12));
+      sh.getRange(r3, 4).setValue(d.usd);
+      acumulado += d.usd;
+      if (!formulas[0]) sh.getRange(r3, 1).setValue(y);
+      if (!formulas[1]) sh.getRange(r3, 2).setValue(m);
+      if (!formulas[4]) sh.getRange(r3, 5).setValue(acumulado);
+      if (!formulas[5]) sh.getRange(r3, 6).setValue(-d.usd);
+    });
+    log("info", "inversiones_planilla", `depositos_agregados=${faltantes.length} ${faltantes.map((d) => `${d.fecha}:${d.usd}`).join(" ")}`);
+    return faltantes.length;
+  }
   function mantenimiento() {
+    try {
+      escribirDepositosInversiones();
+    } catch (e) {
+      log("aviso", "inversiones_planilla", e.message);
+    }
     try {
       syncInversiones();
     } catch (e) {

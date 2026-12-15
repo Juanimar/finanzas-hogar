@@ -50,3 +50,33 @@ describe('lectura de la pestaña Inversiones para la pantalla de inversiones', (
     expect(balancesInversiones(rows)).toEqual([{ fecha: '2025-09-02', total: 96300 }, { fecha: '2026-10-27', total: 188209 }]);
   });
 });
+
+import { depositosParaPlanilla } from '../src/core/inversiones.js';
+describe('depositosParaPlanilla', () => {
+  const rows = [
+    ['', '', '', '', 'Metodo MWRR'],
+    ['Año', 'Mes', 'Depósitos', 'USD', 'Acumulado'],
+    ['2026', '9', '8/9/2026', '4800', '$153.100', '-4800'],
+    ['2026', '10', '5/10/2026', '3000', '$156.100', '-3000'],
+    ['2026', '10', '27/10/2026', '', '', '188.209,00'], // fila de balance para la TIR de la planilla
+    ['1899', '12'],
+  ];
+  const mov = (id, fecha, monto, extra = {}) => ({ id, fecha, categoria: 'Ahorro/Inversión', moneda: 'USD', monto_orig: monto, ...extra });
+  it('devuelve las transferencias que faltan, ordenadas, y dónde insertarlas (después del último depósito)', () => {
+    const movs = [
+      mov('a', '2026-12-08', 4500), mov('b', '2026-11-05', 3400),
+      mov('c', '2026-10-06', 3000),                 // ya está (5/10, ±3 días)
+      mov('inv-2026-09-08-4800', '2026-09-08', 4800), // vino de la planilla
+      mov('d', '2026-12-01', 500, { moneda: 'UYU' }),
+      { id: 'e', fecha: '2026-12-02', categoria: 'Supermercado', moneda: 'USD', monto_orig: 50 },
+    ];
+    expect(depositosParaPlanilla(rows, movs)).toEqual({
+      fila: 5, plantilla: 4,
+      faltantes: [{ fecha: '2026-11-05', usd: 3400 }, { fecha: '2026-12-08', usd: 4500 }],
+    });
+  });
+  it('sin faltantes no inserta nada; sin tabla de depósitos tampoco', () => {
+    expect(depositosParaPlanilla(rows, []).faltantes).toEqual([]);
+    expect(depositosParaPlanilla([['nada']], [mov('a', '2026-12-08', 4500)]).faltantes).toEqual([]);
+  });
+});

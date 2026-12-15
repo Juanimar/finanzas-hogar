@@ -69,7 +69,6 @@ export function Inversiones({ state, store }) {
 
 function Cartera({ ultimo, reporte, depositos, historial, refs, boton }) {
   const r = resumenInversion(depositos, ultimo);
-  const delBanco = depositos.filter(d => d.fuente === 'banco' && d.fecha <= ultimo.fecha);
   const det = reporte?.detalle;
     const proximos = (det?.cupones || []).filter(c => c.fecha >= new Date().toISOString().slice(0, 10));
   const totalCupones = proximos.reduce((a, c) => a + c.usd, 0);
@@ -85,11 +84,6 @@ function Cartera({ ultimo, reporte, depositos, historial, refs, boton }) {
           <span class={r.ganancia >= 0 ? 'pos' : 'neg'}>{r.ganancia >= 0 ? '+' : '−'}{usd0(Math.abs(r.ganancia))} ({r.gananciaPct?.toFixed(1).replace('.', ',')}%)</span>
           <span class="muted"> sobre {usd0(r.aportado)} aportados</span>
         </div>
-        {delBanco.length > 0 && (
-          <div class="small muted nota-aportes">
-            Incluye {delBanco.length === 1 ? 'una transferencia' : `${delBanco.length} transferencias`} a la cuenta de inversión que no {delBanco.length === 1 ? 'está' : 'están'} en la pestaña Inversiones: {delBanco.map(d => `${dayLabel(d.fecha)} ${usd0(d.usd)}`).join(' · ')}
-          </div>
-        )}
         <Evolucion historial={historial} depositos={depositos} />
       </section>
 

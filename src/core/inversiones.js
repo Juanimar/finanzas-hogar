@@ -52,3 +52,34 @@ export function balancesInversiones(rows) {
   }
   return out;
 }
+
+/**
+ * Transferencias USD Ahorro/Inversión de Movimientos que todavía no están en la tabla de depósitos de la
+ * pestaña Inversiones (mismo monto, ±3 días = el mismo depósito). `fila` (1-based) es donde insertarlas:
+ * justo después del último depósito, antes de la fila de balance; `plantilla` es la fila de la que copiar
+ * fórmulas y formato.
+ */
+export function depositosParaPlanilla(rows, movs) {
+  const start = rows.findIndex(r => String(r[2]).trim() === 'Depósitos' && String(r[3]).trim() === 'USD');
+  if (start < 0) return { fila: null, plantilla: null, faltantes: [] };
+  let ultimo = -1;
+  const planilla = [];
+  rows.forEach((r, i) => {
+    if (i <= start) return;
+    const fecha = parseDate(r[2]);
+    const monto = usd(r[3]);
+    if (fecha && monto > 0) { planilla.push({ fecha, usd: monto }); ultimo = i; }
+  });
+  if (ultimo < 0) return { fila: null, plantilla: null, faltantes: [] };
+  const faltantes = [];
+  for (const m of movs) {
+    const monto = Number(m.monto_orig);
+    if (m.categoria !== 'Ahorro/Inversión' || m.moneda !== 'USD' || m.monto_orig === '' || !(monto > 0)) continue;
+    if (String(m.id).startsWith('inv-')) continue;
+    const t = Date.parse(m.fecha);
+    const ya = [...planilla, ...faltantes].some(d => d.usd === monto && Math.abs(Date.parse(d.fecha) - t) <= 3 * DAY);
+    if (!ya) faltantes.push({ fecha: String(m.fecha), usd: monto });
+  }
+  faltantes.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return { fila: ultimo + 2, plantilla: ultimo + 1, faltantes };
+}

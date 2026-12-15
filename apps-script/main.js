@@ -8,7 +8,7 @@ import { pickRate, buildBcuRequest, parseBcuResponse, BCU_URL } from '../src/cor
 import { nowMontevideoIso, toMontevideoDate } from '../src/core/dates.js';
 import { htmlToText } from '../src/core/html.js';
 import { importLegacyRows } from '../src/core/legacy.js';
-import { inversionesToMovs } from '../src/core/inversiones.js';
+import { inversionesToMovs, depositosParaPlanilla } from '../src/core/inversiones.js';
 import { pdfTextLines } from '../src/core/pdf.js';
 import { parseEstadoCuenta, conciliar } from '../src/core/estadoCuenta.js';
 import { pushToMovimiento } from '../src/core/push.js';
@@ -193,7 +193,37 @@ function syncInversiones() {
   return nuevos.length;
 }
 
+// Agrega a la tabla de depósitos de "Inversiones" las transferencias Ahorro/Inversión en USD que falten,
+// copiando fórmulas y formato de la fila del último depósito. Así la pestaña siempre coincide con la app.
+function escribirDepositosInversiones() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Inversiones');
+  if (!sh) return 0;
+  const { fila, plantilla, faltantes } = depositosParaPlanilla(sh.getDataRange().getDisplayValues(), readAll(TABS.movimientos));
+  if (!faltantes.length) return 0;
+  const COLS = 6; // A:F = Año, Mes, Depósitos, USD, Acumulado, flujo (-USD)
+  const base = sh.getRange(plantilla, 1, 1, COLS);
+  const formulas = base.getFormulas()[0];
+  let acumulado = Number(base.getValues()[0][4]) || 0;
+  sh.insertRowsBefore(fila, faltantes.length);
+  faltantes.forEach((d, k) => {
+    const r = fila + k;
+    base.copyTo(sh.getRange(r, 1, 1, COLS)); // fórmulas relativas y formato
+    const [y, m, dd] = d.fecha.split('-').map(Number);
+    sh.getRange(r, 3).setValue(new Date(y, m - 1, dd, 12));
+    sh.getRange(r, 4).setValue(d.usd);
+    acumulado += d.usd;
+    // Donde la plantilla tenía un valor escrito a mano (no fórmula), lo calculamos.
+    if (!formulas[0]) sh.getRange(r, 1).setValue(y);
+    if (!formulas[1]) sh.getRange(r, 2).setValue(m);
+    if (!formulas[4]) sh.getRange(r, 5).setValue(acumulado);
+    if (!formulas[5]) sh.getRange(r, 6).setValue(-d.usd);
+  });
+  log('info', 'inversiones_planilla', `depositos_agregados=${faltantes.length} ${faltantes.map(d => `${d.fecha}:${d.usd}`).join(' ')}`);
+  return faltantes.length;
+}
+
 function mantenimiento() {
+  try { escribirDepositosInversiones(); } catch (e) { log('aviso', 'inversiones_planilla', e.message); }
   try { syncInversiones(); } catch (e) { log('aviso', 'inversiones', e.message); }
   const reglas = readAll(TABS.reglas);
   const nuevas = consolidate(reglas, nowMontevideoIso());
