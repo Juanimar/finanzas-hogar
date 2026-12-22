@@ -91,6 +91,7 @@ export function conciliarBanco(estado, movs, { hoy, now = '', cuentas = [], ingr
   const maxOP = Math.max(0, ...estado.lineas.filter(l => l.credito && /^CRE\. CAMBIOSOP/i.test(l.concepto)).map(l => l.monto));
   const ult4 = estado.cuenta.slice(-4);
   const medio = `Cuenta ${ult4}`;
+  const titular = cuentas.find(c => String(c.numero) === String(estado.cuenta) && String(c.tipo).startsWith('propia'))?.titular || '';
   const usados = new Set();
   const ids = new Set(movs.map(m => String(m.id)));
   const corte = Date.parse(hoy) - 2 * DIA;
@@ -117,7 +118,8 @@ export function conciliarBanco(estado, movs, { hoy, now = '', cuentas = [], ingr
       cuenta_destino: l.cuentaDestino, banco_destino: '',
       descripcion: l.referencia || (traspaso ? `Transferencia a ${l.cuentaDestino}` : l.concepto),
       monto_orig: l.monto, moneda: estado.moneda,
-      categoria: regla?.categoria || (l.credito ? 'Otros ingresos' : 'Otros'), quien: regla?.quien || 'Compartido',
+      categoria: regla?.categoria || (l.credito ? 'Otros ingresos' : 'Otros'),
+      quien: regla?.quien || (titular && ingresos.has(regla?.categoria || (l.credito ? 'Otros ingresos' : 'Otros')) ? titular : 'Compartido'),
       clasificado_por: regla?.revisado ? 'regla_contiene' : 'pendiente', revisado: Boolean(regla?.revisado), bloqueado: false, origen: 'estado_banco',
       nota: `Estado de cuenta ${estado.cuenta}`, creado: now, modificado: now,
     });

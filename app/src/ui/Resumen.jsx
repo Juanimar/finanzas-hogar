@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { monthSummary, yearSummary, cumulativeByDay, unreadMailCount } from '../../../src/core/aggregate.js';
 import { Chart } from './Chart.jsx';
+import { ControlAhorro } from './Detalle.jsx';
 import { fmt, monthLabel, shiftMonth } from './format.js';
 import { balancesInversiones } from '../../../src/core/inversiones.js';
 import { historialCartera } from '../../../src/core/rendimiento.js';
@@ -45,10 +46,10 @@ export function Resumen({ state, month, mode, currency, go, isCurrentMonth, onPi
         <button class="card stat" onClick={() => esMes && go('categorias', { grupo: 'Variables' })}><div class="muted small">Variables</div><div class="mid">{fmt(s.porGrupo.Variables || 0, currency)}</div></button>
       </div>
       <div class="row2">
-        <section class="card"><div class="muted small">Ingresos</div><div class="mid">{s.ingresos ? fmt(s.ingresos, currency) : '—'}</div>{!s.ingresos && <div class="small muted">Sin ingresos cargados</div>}</section>
-        <section class="card"><div class="muted small">Ahorro</div><div class="mid">{fmt(s.ahorro, currency)}</div><div class="small muted">{s.tasaAhorro !== null ? `${s.tasaAhorro}% de los ingresos · ` : ''}a la cuenta de inversión</div></section>
+        <button class="card stat" onClick={() => go('ingresos', { anual: !esMes })}><div class="muted small">Ingresos ›</div><div class="mid">{s.ingresos ? fmt(s.ingresos, currency) : '—'}</div>{!s.ingresos && <div class="small muted">Sin ingresos cargados</div>}</button>
+        <button class="card stat" onClick={() => go('ahorro', { anual: !esMes })}><div class="muted small">Ahorro ›</div><div class="mid">{fmt(s.ahorro, currency)}</div><div class="small muted">a la cuenta de inversión</div></button>
       </div>
-      <ControlAhorro s={s} currency={currency} />
+      <ControlAhorro s={s} currency={currency} anual={!esMes} month={month} />
       <CarteraCard state={state} month={month} esMes={esMes} go={go} />
 
       {topCats.length > 0 && (
@@ -157,22 +158,6 @@ function YearBars({ y, month, currency, onPickMonth }) {
         <span class="lg"><span class="dot avgd" />Promedio</span>
       </div>
     </>
-  );
-}
-
-// Lo ahorrado (lo que va a la cuenta de inversión) debería coincidir con ingresos − gastos.
-function ControlAhorro({ s, currency }) {
-  if (s.control === null) return <section class="card small muted">Para controlar el ahorro hacen falta los ingresos del período.</section>;
-  return (
-    <section class={`card small ${s.cierra ? '' : 'warn'}`}>
-      <div class="refrow"><span>Ingresos − gastos</span><span>{fmt(s.control, currency)}</span></div>
-      <div class="refrow"><span>Ahorro (a inversión)</span><span>{fmt(s.ahorro, currency)}</span></div>
-      <div class="refrow strong">
-        {s.cierra ? <span>✓ Cierra</span>
-          : <span>{s.diferencia > 0 ? 'Se ahorró más de lo que sobró: faltan ingresos por cargar' : 'Sobró más de lo que se ahorró: quedó plata en las cuentas o faltan gastos'}</span>}
-        {!s.cierra && <span>{fmt(Math.abs(s.diferencia), currency)}</span>}
-      </div>
-    </section>
   );
 }
 

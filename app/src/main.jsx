@@ -6,6 +6,7 @@ import { demoClient } from './demo.js';
 import { savedToken, signIn, signOut, FALTA_PERMISO } from './auth.js';
 import { Resumen } from './ui/Resumen.jsx';
 import { Inversiones } from './ui/Inversiones.jsx';
+import { DetalleIngresos, DetalleAhorro } from './ui/Detalle.jsx';
 import { Review } from './ui/Review.jsx';
 import { Categories } from './ui/Categories.jsx';
 import { Movements } from './ui/Movements.jsx';
@@ -59,7 +60,7 @@ function App() {
   const go = (name, params = {}) => { setView({ name, params }); window.scrollTo(0, 0); };
   const toggleCurrency = () => { const c = currency === 'UYU' ? 'USD' : 'UYU'; setCurrency(c); try { localStorage.setItem('fh.currency', c); } catch {} };
   const setModo = m => { setMode(m); try { localStorage.setItem('fh.modo', m); } catch {} };
-  const anual = view.name === 'resumen' && mode === 'anio';
+  const anual = (view.name === 'resumen' && mode === 'anio') || ((view.name === 'ingresos' || view.name === 'ahorro') && view.params.anual);
   const step = anual ? 12 : 1;
   const pend = state.movs.filter(m => m.revisado === false).length;
   const common = { state, store, month, currency, go, params: view.params, onOpen: setDetail, onOpenMov: setDetail, isCurrentMonth: month === thisMonth() };
@@ -92,10 +93,12 @@ function App() {
       {view.name === 'categorias' && <Categories {...common} />}
       {view.name === 'movs' && <Movements {...common} />}
       {view.name === 'inversion' && <Inversiones {...common} />}
+      {view.name === 'ingresos' && <DetalleIngresos {...common} />}
+      {view.name === 'ahorro' && <DetalleAhorro {...common} />}
       {view.name !== 'revisar' && view.name !== 'inversion' && <button class="fab" onClick={() => setAdding(true)} aria-label="Agregar gasto">+</button>}
       <nav>
         {[['resumen', 'Resumen'], ['categorias', 'Categorías', pend], ['movs', 'Movim.'], ['inversion', 'Inversión']].map(([k, l, n]) => (
-          <button key={k} class={view.name === k || (k === 'categorias' && view.name === 'revisar') ? 'on' : ''} onClick={() => go(k)}>{l}{n ? <span class="badge">{n}</span> : null}</button>
+          <button key={k} class={view.name === k || (k === 'categorias' && view.name === 'revisar') || (k === 'resumen' && (view.name === 'ingresos' || view.name === 'ahorro')) ? 'on' : ''} onClick={() => go(k)}>{l}{n ? <span class="badge">{n}</span> : null}</button>
         ))}
       </nav>
       {detail && (

@@ -114,6 +114,15 @@ describe('clasificación de líneas del banco', () => {
     expect(por['2026-11-10 840']).toEqual(['Reintegro', true, 'ingreso']);
     expect(por['2026-11-11 45']).toEqual(['Bancos/Comisiones', true, 'debito_banco']);
   });
+  it('los ingresos de una cuenta propia son de su titular (Cuentas); sin la cuenta, Compartido', () => {
+    const conPropia = [...cuentas, { numero: '1234567', tipo: 'propia_interna', nombre: 'Caja de ahorro', titular: 'Juani' }];
+    const q = conciliarBanco(parseEstadoBanco(filas2), [], { hoy: '2026-12-15', cuentas: conPropia }).nuevos;
+    const quien = monto => q.find(m => m.monto_orig === monto).quien;
+    expect(quien(170000)).toBe('Juani');                     // sueldo
+    expect(quien(16000)).toBe('Juani');                      // otros ingresos a revisar
+    expect(quien(500)).toBe('Compartido');                   // reintegro: sigue compartido
+    expect(r.nuevos.find(m => m.monto_orig === 170000).quien).toBe('Compartido');
+  });
   it('el resto queda pendiente para la clasificación normal', () => {
     expect(por['2026-11-29 22000']).toEqual(['Otros', false, 'debito_banco']);
     expect(r.nuevos.find(m => m.monto_orig === 500).cuenta_destino).toBe('5550001');

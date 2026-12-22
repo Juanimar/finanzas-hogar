@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isGasto, monthSummary, cumulativeByDay, merchantTotals, catIndex, yearSummary } from '../src/core/aggregate.js';
+import { isGasto, monthSummary, cumulativeByDay, merchantTotals, catIndex, yearSummary, detalleIngresos, detalleAhorro } from '../src/core/aggregate.js';
 import { SEED_CATEGORIAS } from '../src/core/seed.js';
 
 const m = (fecha, categoria, uyu, usd, extra = {}) => ({ fecha, categoria, monto_uyu: uyu, monto_usd: usd, tipo: 'consumo_credito', clasificado_por: 'regla_exacta', revisado: true, ...extra });
@@ -138,31 +138,84 @@ describe('gastos divididos', () => {
   });
 });
 
-describe('ahorro vs. control (ingresos − gastos)', () => {
-  const base = [
-    m('2026-11-01', 'Sueldo', 200000, 5000, { tipo: 'ingreso' }),
-    m('2026-11-02', 'Supermercado', 50000, 1250),
-    m('2026-11-03', 'Reintegro', 9000, 225, { tipo: 'ingreso' }),            // no es ingreso ni gasto
+describe('ahorro vs. control: ingresos − gastos del mes anterior', () => {
+  // Lo que sobra en un mes se gira a la cuenta de inversión al mes siguiente.
+  const octubre = [
+    m('2026-10-01', 'Sueldo', 200000, 5000, { tipo: 'ingreso' }),
+    m('2026-10-02', 'Supermercado', 50000, 1250),
+    m('2026-10-03', 'Reintegro', 9000, 225, { tipo: 'ingreso' }),            // no es ingreso ni gasto
   ];
-  it('cierra cuando lo invertido ≈ ingresos − gastos (±10% de los ingresos)', () => {
-    const s = monthSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 140000, 3500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026-11', 'UYU');
+  const giro = (uyu, fecha = '2026-11-10') => m(fecha, 'Ahorro/Inversión', uyu, uyu / 40, { tipo: 'transferencia' });
+  it('cierra cuando lo invertido ≈ ingresos − gastos del mes anterior (±10% de esos ingresos)', () => {
+    const s = monthSummary([...octubre, giro(140000)], SEED_CATEGORIAS, '2026-11', 'UYU');
+    expect(s.controlDe).toBe('2026-10');
     expect(s.control).toBe(150000);
     expect(s.diferencia).toBe(-10000);
     expect(s.cierra).toBe(true);
   });
   it('no cierra si se invirtió bastante más de lo que sobró (faltan ingresos)', () => {
-    const s = monthSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 300000, 7500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026-11', 'UYU');
+    const s = monthSummary([...octubre, giro(300000)], SEED_CATEGORIAS, '2026-11', 'UYU');
     expect(s.diferencia).toBe(150000);
     expect(s.cierra).toBe(false);
   });
-  it('sin ingresos cargados no hay control', () => {
-    const s = monthSummary([m('2026-11-02', 'Supermercado', 50000, 1250)], SEED_CATEGORIAS, '2026-11', 'UYU');
+  it('lo del mismo mes no cuenta para el control', () => {
+    const s = monthSummary([...octubre, giro(140000, '2026-10-20')], SEED_CATEGORIAS, '2026-10', 'UYU');
+    expect(s.controlDe).toBe('2026-09');
+    expect(s.control).toBeNull();
+    expect(s.ingresos).toBe(200000);
+  });
+  it('sin ingresos el mes anterior no hay control', () => {
+    const s = monthSummary([m('2026-10-02', 'Supermercado', 50000, 1250), giro(1000)], SEED_CATEGORIAS, '2026-11', 'UYU');
     expect(s.control).toBeNull();
     expect(s.cierra).toBeNull();
   });
-  it('el año suma meses', () => {
-    const y = yearSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 140000, 3500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026', 'UYU');
+  it('acumulado del año: ahorro de enero al mes contra ingresos − gastos de diciembre anterior al mes previo', () => {
+    const movs = [
+      m('2025-12-01', 'Sueldo', 100000, 2500, { tipo: 'ingreso' }),
+      giro(90000, '2026-01-05'),                                              // de lo de diciembre
+      m('2026-01-01', 'Sueldo', 100000, 2500, { tipo: 'ingreso' }),
+      m('2026-01-15', 'Supermercado', 20000, 500),
+      giro(50000, '2026-01-25'),                                              // parte de enero, en el mismo mes
+      giro(30000, '2026-02-03'),
+    ];
+    const ene = monthSummary(movs, SEED_CATEGORIAS, '2026-01', 'UYU');
+    expect(ene.acumulado).toEqual({ ahorro: 140000, control: 100000, diferencia: 40000, cierra: false });
+    const feb = monthSummary(movs, SEED_CATEGORIAS, '2026-02', 'UYU');
+    expect(feb.acumulado).toEqual({ ahorro: 170000, control: 180000, diferencia: -10000, cierra: true });
+  });
+  it('el año: ahorro del año contra ingresos − gastos de diciembre anterior a noviembre', () => {
+    const y = yearSummary([...octubre, giro(140000), m('2026-12-01', 'Sueldo', 999999, 25000, { tipo: 'ingreso' })], SEED_CATEGORIAS, '2026', 'UYU');
     expect(y.control).toBe(150000);
     expect(y.cierra).toBe(true);
+  });
+});
+
+describe('detalle de ingresos y ahorro', () => {
+  const movs = [
+    m('2026-11-30', 'Sueldo', 170343, 4200, { tipo: 'ingreso', quien: 'Juani', descripcion: 'CRE. CAMBIOSOP' }),
+    m('2026-11-30', 'Otros ingresos', 25475, 630, { tipo: 'ingreso', quien: 'Juani', descripcion: 'VA NOV 26' }),
+    m('2026-11-30', 'Sueldo', 90000, 2200, { tipo: 'ingreso', quien: 'Mili', descripcion: 'Sueldo Mili' }),
+    m('2026-11-30', 'Sueldo', 8200, 200, { tipo: 'ingreso', quien: 'Juani', descripcion: 'Beneficio alimentación (Itaú)' }),
+    m('2026-11-12', 'Reintegro', 400, 10, { tipo: 'ingreso' }),
+    m('2026-10-30', 'Sueldo', 170343, 4200, { tipo: 'ingreso', quien: 'Juani' }),
+    m('2026-11-08', 'Ahorro/Inversión', 180000, 4500, { tipo: 'transferencia' }),
+    m('2026-11-14', 'Ahorro/Inversión', 140000, 3500, { tipo: 'transferencia' }),
+  ];
+  it('agrupa los ingresos del período por persona y categoría, de mayor a menor', () => {
+    const d = detalleIngresos(movs, SEED_CATEGORIAS, '2026-11', 'UYU');
+    expect(d.total).toBe(294018);
+    expect(d.grupos.map(g => [g.quien, g.categoria, g.total, g.movs.length])).toEqual([
+      ['Juani', 'Sueldo', 178543, 2],
+      ['Mili', 'Sueldo', 90000, 1],
+      ['Juani', 'Otros ingresos', 25475, 1],
+    ]);
+  });
+  it('un año entero con el prefijo AAAA', () => {
+    expect(detalleIngresos(movs, SEED_CATEGORIAS, '2026', 'UYU').total).toBe(464361);
+  });
+  it('los giros a la cuenta de inversión del período, por fecha', () => {
+    const d = detalleAhorro(movs, '2026-11', 'USD');
+    expect(d.total).toBe(8000);
+    expect(d.movs.map(x => x.fecha)).toEqual(['2026-11-08', '2026-11-14']);
   });
 });

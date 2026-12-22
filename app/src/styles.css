@@ -117,3 +117,5 @@ header .seg button.on { background: var(--green); color: #fff; font-weight: 600;
 nav .badge { display: inline-block; margin-left: 4px; min-width: 16px; padding: 0 5px; border-radius: 999px; background: #b4402a; color: #fff; font-size: 11px; line-height: 16px; font-weight: 700; }
 nav button { white-space: nowrap; }
 .estado-banco { margin-top: 12px; text-align: center; } .estado-banco .card { text-align: left; }
+.group-h { padding: 10px 4px 6px; font-size: 14px; }
+.warn-text { color: var(--amber); }

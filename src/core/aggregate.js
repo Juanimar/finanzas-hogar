@@ -16,15 +16,37 @@ export function isGasto(mov, ix) {
 }
 
 /**
- * El ahorro es lo que se manda a la cuenta de inversión; debería coincidir con ingresos − gastos.
- * `control` = ingresos − gastos; `diferencia` = ahorro − control; `cierra` si la diferencia es ≤ 10% de los
- * ingresos. Sin ingresos cargados no hay control (null): no se puede saber si cierra.
+ * El ahorro es lo que se manda a la cuenta de inversión; debería coincidir con lo que sobró (ingresos − gastos)
+ * del mes ANTERIOR, porque lo de un mes se gira al siguiente. `control` = ingresos − gastos; `diferencia` =
+ * ahorro − control; `cierra` si la diferencia es ≤ 10% de los ingresos. Sin ingresos no hay control (null).
  */
 export function controlAhorro(ingresos, gastos, ahorro) {
   if (!ingresos) return { control: null, diferencia: null, cierra: null };
   const control = r2(ingresos - gastos);
   const diferencia = r2(ahorro - control);
   return { control, diferencia, cierra: Math.abs(diferencia) <= ingresos * 0.1 };
+}
+
+const shift = (ym, d) => { const [y, mm] = ym.split('-').map(Number); return new Date(Date.UTC(y, mm - 1 + d, 1)).toISOString().slice(0, 7); };
+
+// Ingresos, gastos y ahorro de los meses [desde, hasta] (AAAA-MM, ambos incluidos).
+function totales(movs, ix, desde, hasta, currency) {
+  const t = { ingresos: 0, gastos: 0, ahorro: 0 };
+  for (const m of movs) {
+    const mes = String(m.fecha).slice(0, 7);
+    if (mes < desde || mes > hasta) continue;
+    if (m.categoria === 'Ahorro/Inversión') t.ahorro += amount(m, currency);
+    else if (isIngreso(m, ix)) t.ingresos += amount(m, currency);
+    else if (isGasto(m, ix)) t.gastos += amount(m, currency);
+  }
+  return { ingresos: r2(t.ingresos), gastos: r2(t.gastos), ahorro: r2(t.ahorro) };
+}
+
+// Ahorro de [desde, hasta] contra ingresos − gastos del mismo tramo corrido un mes para atrás.
+function controlCorrido(movs, ix, desde, hasta, currency) {
+  const { ahorro } = totales(movs, ix, desde, hasta, currency);
+  const prev = totales(movs, ix, shift(desde, -1), shift(hasta, -1), currency);
+  return { ahorro, ...controlAhorro(prev.ingresos, prev.gastos, ahorro) };
 }
 
 export function monthSummary(movs, categorias, yyyymm, currency) {
@@ -56,7 +78,9 @@ export function monthSummary(movs, categorias, yyyymm, currency) {
 
   return {
     total,
-    porGrupo, porCategoria, ahorro, ingresos, tasaAhorro, ...controlAhorro(ingresos, total, ahorro),
+    porGrupo, porCategoria, ahorro, ingresos, tasaAhorro,
+    controlDe: shift(yyyymm, -1), ...controlMes(movs, ix, yyyymm, currency),
+    acumulado: controlCorrido(movs, ix, `${yyyymm.slice(0, 4)}-01`, yyyymm, currency),
     pendientes: movs.filter(m => m.revisado === false).length,
     metric,
   };
@@ -118,6 +142,38 @@ export function yearSummary(movs, categorias, year, currency) {
     porGrupo: { Fijos: sum('fijos'), Variables: sum('variables') },
     porCategoria: [...cats.values()].sort((a, b) => b.total - a.total),
     ahorro, ingresos, tasaAhorro: ingresos ? Math.round((ahorro / ingresos) * 100) : null,
-    ...controlAhorro(ingresos, total, ahorro),
+    ...controlMes(movs, catIndex(categorias), `${year}-01`, currency, `${year}-12`),
   };
+}
+
+function controlMes(movs, ix, desde, currency, hasta = desde) {
+  const { ahorro, ...c } = controlCorrido(movs, ix, desde, hasta, currency);
+  return c;
+}
+
+const enPeriodo = (m, periodo) => String(m.fecha).startsWith(periodo);
+
+/** Ingresos de un período (AAAA-MM o AAAA) agrupados por persona y categoría, de mayor a menor. */
+export function detalleIngresos(movs, categorias, periodo, currency) {
+  const ix = catIndex(categorias);
+  const grupos = new Map();
+  for (const m of movs) {
+    if (!enPeriodo(m, periodo) || !isIngreso(m, ix)) continue;
+    const quien = m.quien || 'Compartido';
+    const k = `${quien}|${m.categoria}`;
+    const g = grupos.get(k) || { quien, categoria: m.categoria, total: 0, movs: [] };
+    g.total = r2(g.total + amount(m, currency));
+    g.movs.push(m);
+    grupos.set(k, g);
+  }
+  const lista = [...grupos.values()].sort((a, b) => b.total - a.total);
+  for (const g of lista) g.movs.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  return { total: r2(lista.reduce((s, g) => s + g.total, 0)), grupos: lista };
+}
+
+/** Giros a la cuenta de inversión (Ahorro/Inversión) de un período, por fecha. */
+export function detalleAhorro(movs, periodo, currency) {
+  const lista = movs.filter(m => enPeriodo(m, periodo) && m.categoria === 'Ahorro/Inversión')
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  return { total: r2(lista.reduce((s, m) => s + amount(m, currency), 0)), movs: lista };
 }
