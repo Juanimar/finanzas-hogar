@@ -236,9 +236,9 @@ var FH = (() => {
     const movs = [];
     for (const b of p.build(m)) {
       const moneda = currency(b.moneda);
-      const monto = parseAmount(b.monto);
-      if (!moneda || !Number.isFinite(monto)) return { ok: false, reason: `Monto o moneda inválidos: ${b.monto} ${b.moneda}` };
-      if (p.tipo === "pago_tarjeta" && monto === 0) continue;
+      const monto2 = parseAmount(b.monto);
+      if (!moneda || !Number.isFinite(monto2)) return { ok: false, reason: `Monto o moneda inválidos: ${b.monto} ${b.moneda}` };
+      if (p.tipo === "pago_tarjeta" && monto2 === 0) continue;
       movs.push({
         id: id + (b.suffix || ""),
         fecha,
@@ -247,7 +247,7 @@ var FH = (() => {
         comercio_raw: (b.comercio_raw || "").trim(),
         cuenta_destino: b.cuenta_destino || "",
         banco_destino: (b.banco_destino || "").trim(),
-        monto_orig: monto,
+        monto_orig: monto2,
         moneda
       });
     }
@@ -394,10 +394,10 @@ var FH = (() => {
     }
     return best;
   }
-  function computeAmounts(monto, moneda, usdUyu) {
+  function computeAmounts(monto2, moneda, usdUyu) {
     const rate = Number(usdUyu) || null;
-    if (moneda === "USD") return { monto_uyu: rate ? round2(monto * rate) : "", monto_usd: monto };
-    return { monto_uyu: monto, monto_usd: rate ? round2(monto / rate) : "" };
+    if (moneda === "USD") return { monto_uyu: rate ? round2(monto2 * rate) : "", monto_usd: monto2 };
+    return { monto_uyu: monto2, monto_usd: rate ? round2(monto2 / rate) : "" };
   }
   var BCU_URL = "https://cotizaciones.bcu.gub.uy/wscotizaciones/servlet/awsbcucotizaciones";
   var BCU_USD = 2222;
@@ -592,12 +592,12 @@ var FH = (() => {
     rows.slice(1).forEach((r3, i2) => {
       const [anio, mes, quienRaw, desc, montoRaw, coment, cat] = r3;
       const fechaMes = `${anio}-${String(mes).padStart(2, "0")}`;
-      const monto = parseLegacyAmount(montoRaw);
-      if (!/^\d{4}-\d{2}$/.test(fechaMes) || !Number.isFinite(monto) || r3.length < 5) {
+      const monto2 = parseLegacyAmount(montoRaw);
+      if (!/^\d{4}-\d{2}$/.test(fechaMes) || !Number.isFinite(monto2) || r3.length < 5) {
         omitidas++;
         return;
       }
-      if (fechaMes > hasta || monto <= 0) {
+      if (fechaMes > hasta || monto2 <= 0) {
         omitidas++;
         return;
       }
@@ -615,11 +615,11 @@ var FH = (() => {
         cuenta_destino: "",
         banco_destino: "",
         descripcion,
-        monto_orig: monto,
+        monto_orig: monto2,
         moneda,
         cotizacion: "",
-        monto_uyu: moneda === "UYU" ? monto : "",
-        monto_usd: moneda === "USD" ? monto : "",
+        monto_uyu: moneda === "UYU" ? monto2 : "",
+        monto_usd: moneda === "USD" ? monto2 : "",
         categoria: esTotal ? "Otros" : legacyCategoria(cat, desc),
         quien,
         clasificado_por: "manual",
@@ -649,12 +649,12 @@ var FH = (() => {
     const out = [];
     for (const r3 of rows.slice(start + 1)) {
       const fecha = parseDate(r3[2]);
-      const monto = usd(r3[3]);
-      if (!fecha || !(monto > 0)) continue;
-      const id = `inv-${fecha}-${monto}`;
+      const monto2 = usd(r3[3]);
+      if (!fecha || !(monto2 > 0)) continue;
+      const id = `inv-${fecha}-${monto2}`;
       if (ids.has(id)) continue;
       const t = Date.parse(fecha);
-      if (ahorros.some((m) => Number(m.monto_orig) === monto && Math.abs(Date.parse(m.fecha) - t) <= 3 * DAY2)) continue;
+      if (ahorros.some((m) => Number(m.monto_orig) === monto2 && Math.abs(Date.parse(m.fecha) - t) <= 3 * DAY2)) continue;
       ids.add(id);
       out.push({
         id,
@@ -666,11 +666,11 @@ var FH = (() => {
         cuenta_destino: "",
         banco_destino: "",
         descripcion: "Depósito inversión (BROU)",
-        monto_orig: monto,
+        monto_orig: monto2,
         moneda: "USD",
         cotizacion: "",
         monto_uyu: "",
-        monto_usd: monto,
+        monto_usd: monto2,
         categoria: "Ahorro/Inversión",
         quien: "Compartido",
         clasificado_por: "manual",
@@ -692,24 +692,77 @@ var FH = (() => {
     rows.forEach((r3, i2) => {
       if (i2 <= start) return;
       const fecha = parseDate(r3[2]);
-      const monto = usd(r3[3]);
-      if (fecha && monto > 0) {
-        planilla.push({ fecha, usd: monto });
+      const monto2 = usd(r3[3]);
+      if (fecha && monto2 > 0) {
+        planilla.push({ fecha, usd: monto2 });
         ultimo = i2;
       }
     });
     if (ultimo < 0) return { fila: null, plantilla: null, faltantes: [] };
     const faltantes = [];
     for (const m of movs) {
-      const monto = Number(m.monto_orig);
-      if (m.categoria !== "Ahorro/Inversión" || m.moneda !== "USD" || m.monto_orig === "" || !(monto > 0)) continue;
+      const monto2 = Number(m.monto_orig);
+      if (m.categoria !== "Ahorro/Inversión" || m.moneda !== "USD" || m.monto_orig === "" || !(monto2 > 0)) continue;
       if (String(m.id).startsWith("inv-")) continue;
       const t = Date.parse(m.fecha);
-      const ya = [...planilla, ...faltantes].some((d) => d.usd === monto && Math.abs(Date.parse(d.fecha) - t) <= 3 * DAY2);
-      if (!ya) faltantes.push({ fecha: String(m.fecha), usd: monto });
+      const ya = [...planilla, ...faltantes].some((d) => d.usd === monto2 && Math.abs(Date.parse(d.fecha) - t) <= 3 * DAY2);
+      if (!ya) faltantes.push({ fecha: String(m.fecha), usd: monto2 });
     }
     faltantes.sort((a, b) => a.fecha.localeCompare(b.fecha));
     return { fila: ultimo + 2, plantilla: ultimo + 1, faltantes };
+  }
+
+  // src/core/balance.js
+  var monto = (v) => {
+    if (typeof v === "number") return v;
+    const s = String(v != null ? v : "").replace(/[$\s]/g, "");
+    if (!s) return 0;
+    const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/\.(?=\d{3}(\D|$))/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+  var ultimoDia = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  function ingresosBalance(rows, existentes, { juaniDesdeBanco = "2026-01", now = "" } = {}) {
+    var _a2;
+    const head = rows.findIndex((r3) => String(r3[0]).trim() === "Año" && String(r3[1]).trim() === "Mes" && String(r3[3]).trim() === "Persona");
+    if (head < 0) return { nuevos: [], cambios: [] };
+    const ya = new Map(existentes.map((m) => [String(m.id), m]));
+    const nuevos = [], cambios = [];
+    for (const r3 of rows.slice(head + 1)) {
+      const y = Number(r3[0]), m = Number(r3[1]), persona = String((_a2 = r3[3]) != null ? _a2 : "").trim();
+      const v = monto(r3[2]);
+      if (!(y > 2e3) || !(m >= 1 && m <= 12) || !(v > 0) || !/^(Juani|Mili)$/.test(persona)) continue;
+      const mes = `${y}-${String(m).padStart(2, "0")}`;
+      if (persona === "Juani" && mes >= juaniDesdeBanco) continue;
+      const id = `balance-${persona.toLowerCase()}-${mes}`;
+      const prev = ya.get(id);
+      if (prev) {
+        if (Number(prev.monto_orig) !== v) cambios.push({ id, monto_orig: v });
+        continue;
+      }
+      nuevos.push({
+        id,
+        fecha: `${mes}-${String(ultimoDia(y, m)).padStart(2, "0")}`,
+        tipo: "ingreso",
+        medio: "Planilla Balance",
+        comercio_raw: "",
+        comercio: "",
+        cuenta_destino: "",
+        banco_destino: "",
+        descripcion: `Sueldo ${persona}`,
+        monto_orig: v,
+        moneda: "UYU",
+        categoria: "Sueldo",
+        quien: persona,
+        clasificado_por: "manual",
+        revisado: true,
+        bloqueado: false,
+        origen: "balance",
+        nota: "Pestaña Balance",
+        creado: now,
+        modificado: now
+      });
+    }
+    return { nuevos, cambios };
   }
 
   // node_modules/fflate/esm/browser.js
@@ -1210,10 +1263,10 @@ var FH = (() => {
   var dias = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY3;
   function conciliar(ec2, existentes, ctx) {
     const pool = existentes.filter((m) => !NO_CRUZAR.has(m.tipo)).map((m) => ({ m, usado: false }));
-    const buscar = (moneda, monto, fecha, tol) => {
+    const buscar = (moneda, monto2, fecha, tol) => {
       let best = null;
       for (const p of pool) {
-        if (p.usado || p.m.moneda !== moneda || Math.abs(Number(p.m.monto_orig) - monto) > tol) continue;
+        if (p.usado || p.m.moneda !== moneda || Math.abs(Number(p.m.monto_orig) - monto2) > tol) continue;
         const d = dias(p.m.fecha, fecha);
         if (d <= VENTANA_DIAS && (!best || d < best.d)) best = { p, d };
       }
@@ -1285,15 +1338,15 @@ var FH = (() => {
     const t = String(text || "").replace(/\s+/g, " ").trim();
     const m = CREDITO.exec(t);
     if (!m) return { ok: false, reason: "Formato de push no reconocido" };
-    const monto = num2(m[3]);
-    if (!Number.isFinite(monto)) return { ok: false, reason: `Monto inválido: ${m[3]}` };
+    const monto2 = num2(m[3]);
+    if (!Number.isFinite(monto2)) return { ok: false, reason: `Monto inválido: ${m[3]}` };
     return {
       ok: true,
       mov: {
         fecha: toMontevideoDate(receivedAt),
         tipo: "consumo_credito",
         medio: `Visa ${m[1]}`,
-        monto_orig: monto,
+        monto_orig: monto2,
         moneda: MONEDA[m[2].toUpperCase()],
         comercio_raw: m[4].trim(),
         cuenta_destino: "",
@@ -1477,6 +1530,17 @@ var FH = (() => {
     if (nuevos.length) log("info", "inversiones", `depositos_nuevos=${nuevos.length}`);
     return nuevos.length;
   }
+  function syncBalance() {
+    const sh = SpreadsheetApp.getActive().getSheetByName("Balance");
+    if (!sh) return 0;
+    const movs = readAll(TABS.movimientos);
+    const { nuevos, cambios } = ingresosBalance(sh.getDataRange().getDisplayValues(), movs, { now: nowMontevideoIso() });
+    append(TABS.movimientos, nuevos);
+    const porId = new Map(movs.map((m) => [String(m.id), m]));
+    updateRows(TABS.movimientos, cambios.map((c) => ({ ...porId.get(c.id), monto_orig: c.monto_orig, cotizacion: "", monto_uyu: "", monto_usd: "", modificado: nowMontevideoIso() })));
+    if (nuevos.length || cambios.length) log("info", "balance", `ingresos_nuevos=${nuevos.length} corregidos=${cambios.length}`);
+    return nuevos.length;
+  }
   function escribirDepositosInversiones() {
     const sh = SpreadsheetApp.getActive().getSheetByName("Inversiones");
     if (!sh) return 0;
@@ -1512,6 +1576,11 @@ var FH = (() => {
       syncInversiones();
     } catch (e) {
       log("aviso", "inversiones", e.message);
+    }
+    try {
+      syncBalance();
+    } catch (e) {
+      log("aviso", "balance", e.message);
     }
     const reglas = readAll(TABS.reglas);
     const nuevas = consolidate(reglas, nowMontevideoIso());

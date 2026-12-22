@@ -9,6 +9,7 @@ import { nowMontevideoIso, toMontevideoDate } from '../src/core/dates.js';
 import { htmlToText } from '../src/core/html.js';
 import { importLegacyRows } from '../src/core/legacy.js';
 import { inversionesToMovs, depositosParaPlanilla } from '../src/core/inversiones.js';
+import { ingresosBalance } from '../src/core/balance.js';
 import { pdfTextLines } from '../src/core/pdf.js';
 import { parseEstadoCuenta, conciliar } from '../src/core/estadoCuenta.js';
 import { pushToMovimiento } from '../src/core/push.js';
@@ -193,6 +194,20 @@ function syncInversiones() {
   return nuevos.length;
 }
 
+// Ingresos anotados a mano en la pestaña "Balance" (única fuente del sueldo de Mili). Si alguien corrige un
+// monto ahí, se actualiza el movimiento y se le recalcula la cotización en el mismo mantenimiento.
+function syncBalance() {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Balance');
+  if (!sh) return 0;
+  const movs = readAll(TABS.movimientos);
+  const { nuevos, cambios } = ingresosBalance(sh.getDataRange().getDisplayValues(), movs, { now: nowMontevideoIso() });
+  append(TABS.movimientos, nuevos);
+  const porId = new Map(movs.map(m => [String(m.id), m]));
+  updateRows(TABS.movimientos, cambios.map(c => ({ ...porId.get(c.id), monto_orig: c.monto_orig, cotizacion: '', monto_uyu: '', monto_usd: '', modificado: nowMontevideoIso() })));
+  if (nuevos.length || cambios.length) log('info', 'balance', `ingresos_nuevos=${nuevos.length} corregidos=${cambios.length}`);
+  return nuevos.length;
+}
+
 // Agrega a la tabla de depósitos de "Inversiones" las transferencias Ahorro/Inversión en USD que falten,
 // copiando fórmulas y formato de la fila del último depósito. Así la pestaña siempre coincide con la app.
 function escribirDepositosInversiones() {
@@ -225,6 +240,7 @@ function escribirDepositosInversiones() {
 function mantenimiento() {
   try { escribirDepositosInversiones(); } catch (e) { log('aviso', 'inversiones_planilla', e.message); }
   try { syncInversiones(); } catch (e) { log('aviso', 'inversiones', e.message); }
+  try { syncBalance(); } catch (e) { log('aviso', 'balance', e.message); }
   const reglas = readAll(TABS.reglas);
   const nuevas = consolidate(reglas, nowMontevideoIso());
   append(TABS.reglas, nuevas);
