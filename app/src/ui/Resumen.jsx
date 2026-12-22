@@ -2,6 +2,8 @@ import { useState } from 'preact/hooks';
 import { monthSummary, yearSummary, cumulativeByDay, unreadMailCount } from '../../../src/core/aggregate.js';
 import { Chart } from './Chart.jsx';
 import { fmt, monthLabel, shiftMonth } from './format.js';
+import { balancesInversiones } from '../../../src/core/inversiones.js';
+import { historialCartera } from '../../../src/core/rendimiento.js';
 
 const LETRAS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
@@ -43,9 +45,11 @@ export function Resumen({ state, month, mode, currency, go, isCurrentMonth, onPi
         <button class="card stat" onClick={() => esMes && go('categorias', { grupo: 'Variables' })}><div class="muted small">Variables</div><div class="mid">{fmt(s.porGrupo.Variables || 0, currency)}</div></button>
       </div>
       <div class="row2">
-        <section class="card"><div class="muted small">Ingresos</div><div class="mid">{s.ingresos ? fmt(s.ingresos, currency) : '—'}</div>{!s.ingresos && <div class="small muted">Cargalos con +</div>}</section>
-        <section class="card"><div class="muted small">Ahorro e inversión</div><div class="mid">{fmt(s.ahorro, currency)}</div>{s.tasaAhorro !== null && <div class="small muted">{s.tasaAhorro}% de los ingresos</div>}</section>
+        <section class="card"><div class="muted small">Ingresos</div><div class="mid">{s.ingresos ? fmt(s.ingresos, currency) : '—'}</div>{!s.ingresos && <div class="small muted">Sin ingresos cargados</div>}</section>
+        <section class="card"><div class="muted small">Ahorro</div><div class="mid">{fmt(s.ahorro, currency)}</div><div class="small muted">{s.tasaAhorro !== null ? `${s.tasaAhorro}% de los ingresos · ` : ''}a la cuenta de inversión</div></section>
       </div>
+      <ControlAhorro s={s} currency={currency} />
+      <CarteraCard state={state} month={month} esMes={esMes} go={go} />
 
       {topCats.length > 0 && (
         <section class="card">
@@ -153,5 +157,38 @@ function YearBars({ y, month, currency, onPickMonth }) {
         <span class="lg"><span class="dot avgd" />Promedio</span>
       </div>
     </>
+  );
+}
+
+// Lo ahorrado (lo que va a la cuenta de inversión) debería coincidir con ingresos − gastos.
+function ControlAhorro({ s, currency }) {
+  if (s.control === null) return <section class="card small muted">Para controlar el ahorro hacen falta los ingresos del período.</section>;
+  return (
+    <section class={`card small ${s.cierra ? '' : 'warn'}`}>
+      <div class="refrow"><span>Ingresos − gastos</span><span>{fmt(s.control, currency)}</span></div>
+      <div class="refrow"><span>Ahorro (a inversión)</span><span>{fmt(s.ahorro, currency)}</span></div>
+      <div class="refrow strong">
+        {s.cierra ? <span>✓ Cierra</span>
+          : <span>{s.diferencia > 0 ? 'Se ahorró más de lo que sobró: faltan ingresos por cargar' : 'Sobró más de lo que se ahorró: quedó plata en las cuentas o faltan gastos'}</span>}
+        {!s.cierra && <span>{fmt(Math.abs(s.diferencia), currency)}</span>}
+      </div>
+    </section>
+  );
+}
+
+// Valor de la cartera (reportes de Maiorano): depende del mercado, no se suma ni se compara con el ahorro.
+function CarteraCard({ state, month, esMes, go }) {
+  const h = historialCartera(state.posiciones || [], balancesInversiones(state.inversiones || []));
+  if (!h.length) return null;
+  const fin = esMes ? `${month}-31` : `${month.slice(0, 4)}-12-31`;
+  const hasta = h.filter(p => p.fecha <= fin);
+  const ultimo = hasta.at(-1) || h[0];
+  const inicio = !esMes ? h.filter(p => p.fecha < `${month.slice(0, 4)}-01-01`).at(-1) : null;
+  return (
+    <button class="card stat" onClick={() => go('inversion')}>
+      <div class="muted small">Cartera Maiorano · {new Date(`${ultimo.fecha}T12:00:00`).toLocaleDateString('es-UY', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+      <div class="mid">{fmt(ultimo.total, 'USD')}</div>
+      <div class="small muted">{inicio ? `Empezó el año en ${fmt(inicio.total, 'USD')} · ` : ''}valor según el último reporte, no es ahorro del período ›</div>
+    </button>
   );
 }

@@ -1,5 +1,5 @@
 export const GRUPOS = ['Fijos', 'Variables', 'No es gasto', 'Ingresos'];
-export const NO_GASTO = ['Ahorro/Inversión', 'Movimiento interno'];
+export const NO_GASTO = ['Ahorro/Inversión', 'Movimiento interno', 'Reintegro'];
 
 const CATS = {
   Fijos: ['Vivienda', 'Servicios', 'Servicio doméstico', 'Suscripciones', 'Bancos/Comisiones'],

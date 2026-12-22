@@ -15,6 +15,18 @@ export function isGasto(mov, ix) {
   return mov.tipo !== 'pago_tarjeta' && grupoOf(mov, ix) !== 'No es gasto' && !isIngreso(mov, ix);
 }
 
+/**
+ * El ahorro es lo que se manda a la cuenta de inversión; debería coincidir con ingresos − gastos.
+ * `control` = ingresos − gastos; `diferencia` = ahorro − control; `cierra` si la diferencia es ≤ 10% de los
+ * ingresos. Sin ingresos cargados no hay control (null): no se puede saber si cierra.
+ */
+export function controlAhorro(ingresos, gastos, ahorro) {
+  if (!ingresos) return { control: null, diferencia: null, cierra: null };
+  const control = r2(ingresos - gastos);
+  const diferencia = r2(ahorro - control);
+  return { control, diferencia, cierra: Math.abs(diferencia) <= ingresos * 0.1 };
+}
+
 export function monthSummary(movs, categorias, yyyymm, currency) {
   const ix = catIndex(categorias);
   const month = movs.filter(m => inMonth(m, yyyymm));
@@ -32,6 +44,7 @@ export function monthSummary(movs, categorias, yyyymm, currency) {
   const ahorro = r2(month.filter(m => m.categoria === 'Ahorro/Inversión').reduce((s, m) => s + amount(m, currency), 0));
   const ingresos = r2(month.filter(m => isIngreso(m, ix)).reduce((s, m) => s + amount(m, currency), 0));
   const tasaAhorro = ingresos ? Math.round((ahorro / ingresos) * 100) : null;
+  const total = r2(gastos.reduce((s, m) => s + amount(m, currency), 0));
 
   const counted = month.filter(m => m.tipo !== 'pago_tarjeta');
   const n = counted.length;
@@ -42,8 +55,8 @@ export function monthSummary(movs, categorias, yyyymm, currency) {
   metric.reglas = n ? 100 - metric.manual - metric.pendiente : 0;
 
   return {
-    total: r2(gastos.reduce((s, m) => s + amount(m, currency), 0)),
-    porGrupo, porCategoria, ahorro, ingresos, tasaAhorro,
+    total,
+    porGrupo, porCategoria, ahorro, ingresos, tasaAhorro, ...controlAhorro(ingresos, total, ahorro),
     pendientes: movs.filter(m => m.revisado === false).length,
     metric,
   };
@@ -105,5 +118,6 @@ export function yearSummary(movs, categorias, year, currency) {
     porGrupo: { Fijos: sum('fijos'), Variables: sum('variables') },
     porCategoria: [...cats.values()].sort((a, b) => b.total - a.total),
     ahorro, ingresos, tasaAhorro: ingresos ? Math.round((ahorro / ingresos) * 100) : null,
+    ...controlAhorro(ingresos, total, ahorro),
   };
 }

@@ -21,7 +21,7 @@ Debilidades de escalabilidad y orden sugerido para atacarlas: `docs/arquitectura
   - `learn.js`: cuando alguien edita en la app se crea una regla exacta o una cuenta. `consolidate` agrupa reglas exactas que se parecen en reglas "contiene". El aprendizaje se acumula; la idea es que cada vez haya menos para revisar a mano.
   - `money.js`: cotización BCU por SOAP (moneda 2222, TCV) y montos en UYU y USD.
   - `pipeline.js`: mails → movimientos, con detección de duplicados (`dupKey`).
-  - `aggregate.js`: totales del mes y del año, acumulado por día, top de comercios.
+  - `aggregate.js`: totales del mes y del año, acumulado por día, top de comercios. **Ahorro** = lo depositado a la cuenta de inversión (categoría Ahorro/Inversión: todo lo ahorrado se pasa a dólares y se gira ahí); `controlAhorro` lo compara con ingresos − gastos (`cierra` si la diferencia es ≤ 10% de los ingresos). El valor de la cartera (Maiorano) se muestra aparte y nunca se suma al ahorro. Hasta cargar los estados de cuenta de Mili (cuenta 9089, donde cobra) el control no cierra: falta su ingreso.
   - `legacy.js`: importa la pestaña vieja "Gastos Mensuales" (jul 2024 a dic 2025).
   - `inversiones.js`: sincroniza la pestaña "Inversiones" (depósitos en USD) como Ahorro/Inversión. También `depositosInversiones` y `balancesInversiones` (columna "Balance Maiorano") para la pantalla Inversión.
   - `maiorano.js`: `parseMaiorano(pdfRows(...))` lee el reporte "Posición de Inversión" de Maiorano: total, efectivo, tipo de cambio, tenencias, composición por tipo y cupones.

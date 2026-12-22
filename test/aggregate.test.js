@@ -137,3 +137,32 @@ describe('gastos divididos', () => {
     expect(yearSummary(movs, cats, '2026', 'USD').total).toBe(25);
   });
 });
+
+describe('ahorro vs. control (ingresos − gastos)', () => {
+  const base = [
+    m('2026-11-01', 'Sueldo', 200000, 5000, { tipo: 'ingreso' }),
+    m('2026-11-02', 'Supermercado', 50000, 1250),
+    m('2026-11-03', 'Reintegro', 9000, 225, { tipo: 'ingreso' }),            // no es ingreso ni gasto
+  ];
+  it('cierra cuando lo invertido ≈ ingresos − gastos (±10% de los ingresos)', () => {
+    const s = monthSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 140000, 3500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026-11', 'UYU');
+    expect(s.control).toBe(150000);
+    expect(s.diferencia).toBe(-10000);
+    expect(s.cierra).toBe(true);
+  });
+  it('no cierra si se invirtió bastante más de lo que sobró (faltan ingresos)', () => {
+    const s = monthSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 300000, 7500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026-11', 'UYU');
+    expect(s.diferencia).toBe(150000);
+    expect(s.cierra).toBe(false);
+  });
+  it('sin ingresos cargados no hay control', () => {
+    const s = monthSummary([m('2026-11-02', 'Supermercado', 50000, 1250)], SEED_CATEGORIAS, '2026-11', 'UYU');
+    expect(s.control).toBeNull();
+    expect(s.cierra).toBeNull();
+  });
+  it('el año suma meses', () => {
+    const y = yearSummary([...base, m('2026-11-10', 'Ahorro/Inversión', 140000, 3500, { tipo: 'transferencia' })], SEED_CATEGORIAS, '2026', 'UYU');
+    expect(y.control).toBe(150000);
+    expect(y.cierra).toBe(true);
+  });
+});
