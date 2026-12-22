@@ -105,7 +105,7 @@ var FH = (() => {
   }
 
   // src/core/seed.js
-  var NO_GASTO = ["Ahorro/Inversión", "Movimiento interno"];
+  var NO_GASTO = ["Ahorro/Inversión", "Movimiento interno", "Reintegro"];
   var CATS = {
     Fijos: ["Vivienda", "Servicios", "Servicio doméstico", "Suscripciones", "Bancos/Comisiones"],
     Variables: [
