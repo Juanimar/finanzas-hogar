@@ -78,6 +78,7 @@ npm run build:app        # build de la PWA
 - "Quién": Compartido por defecto; las tarjetas propias de Mili van como Mili.
 - Circuito del dólar: los pesos que van a la cuenta OCA Blue de Mili son internos; el giro a la cuenta BROU de inversión es Ahorro/Inversión (los números están en la pestaña Cuentas, no en el repo: el repo es público).
 - Midinero = pago a la empleada doméstica (Servicio doméstico).
+- Débito **4590** = tarjeta de **Itaú Alimentación** de Juani (caja de ahorro IA 3246327): sus compras entran por mail. El beneficio se carga como ingreso fijo: +$ 8.200/mes (Itaú) y +$ 5.400/mes (Mercado Pago, cuyas compras no llegan por ningún lado: se carga también −$ 5.400/mes en Supermercado). Ids `fijo-alim-itau-<AAAA-MM>`, `fijo-alim-mp-<AAAA-MM>`, `fijo-alim-mp-gasto-<AAAA-MM>`; cargados ene–dic 2026 (23/12/2026). Para 2027 falta automatizarlo (ingresos fijos).
 - Los mails de Mili llegan reenviados por un filtro de Gmail hacia la cuenta de Juani. El reenvío conserva el `From` de Itaú.
 
 ## Pendientes conocidos
